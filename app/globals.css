@@ -1,1 +1,51 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@theme {
+  --color-background: #ffffff;
+  --color-sidebar: #f6f7f8;
+  --color-foreground: #101010;
+  --color-sidebar-foreground: #3d4148;
+  --color-muted-foreground: #5b5f66;
+  --color-border: #e6e7ea;
+  --color-input: #cfd2d7;
+  --color-selected-border: #e0e2e6;
+  --color-row-hover: #fafafb;
+  --color-row-open: #f1f2f4;
+  --color-link-hover: #b84a00;
+  --color-ring: #ff6900;
+
+  --color-loaded: #dcf3e8;
+  --color-loaded-foreground: #0a5c42;
+  --color-failed: #fde8e6;
+  --color-failed-foreground: #a11a10;
+  --color-overdue: #fff1c9;
+  --color-overdue-foreground: #6f4a00;
+  --color-not-processed: #eceef1;
+  --color-not-processed-foreground: #474b52;
+  --color-checking: #e1ecfd;
+  --color-checking-foreground: #164fa8;
+
+  --color-step-done: #1c8a63;
+  --color-step-failed: #c9271b;
+  --color-step-running: #2467cf;
+  --color-step-stopped: #8b9099;
+  --color-step-waiting: #dfe1e5;
+}
+
+@theme inline {
+  --color-primary: var(--color-foreground);
+  --color-primary-foreground: var(--color-background);
+  --color-sidebar-primary: var(--color-foreground);
+  --color-sidebar-primary-foreground: var(--color-background);
+  --color-sidebar-accent: var(--color-background);
+  --color-sidebar-accent-foreground: var(--color-foreground);
+  --color-sidebar-border: var(--color-border);
+  --color-sidebar-ring: var(--color-ring);
+}
+
+@layer base {
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground; }
+}

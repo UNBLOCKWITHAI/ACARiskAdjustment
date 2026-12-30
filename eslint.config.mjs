@@ -5,6 +5,23 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    files: ["{app,components}/**/*.{js,jsx,ts,tsx}"],
+    ignores: ["components/ui/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement[name.name=/^(button|table|input|select|textarea)$/]",
+          message: "Use the corresponding component from components/ui.",
+        },
+        ...["Literal[value", "TemplateElement[value.raw"].map((prefix) => ({
+          selector: prefix + String.raw`=/#(?:[a-f0-9]{3,4}|[a-f0-9]{6}|[a-f0-9]{8})\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/i]`,
+          message: "Use a shared theme color from app/globals.css.",
+        })),
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
