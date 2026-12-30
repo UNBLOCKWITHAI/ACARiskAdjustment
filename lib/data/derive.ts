@@ -1,0 +1,75 @@
+import { columns, demo } from "./fixtures";
+import type { Entry } from "./types";
+
+// Treat demo wall times as UTC coordinates, independent of host time zone.
+function days(from: string, to: string) {
+  const midnight = (s: string) => Date.parse(s.slice(0, 10) + "T00:00Z");
+  return (midnight(to) - midnight(from)) / 86400000;
+}
+
+function outcome(file: Entry, files: Entry[]) {
+  if (!file.received) return "Overdue";
+  if (file.duplicateOf) return "Not processed";
+  if (file.records !== undefined) return "Loaded";
+  if (!file.failed?.length) return "Checking";
+  const later = files.filter(f => f.type === file.type && f.month === file.month &&
+    f.version && file.version && f.version > file.version)
+    .sort((a, b) => a.version! - b.version!);
+  const loaded = later.find(f => f.records !== undefined);
+  if (loaded) return `Resolved by v${loaded.version}`;
+  if (later.length) return `Replaced by v${later[0].version}`;
+  return file.review?.owner ? `In review, ${file.review.owner}` : "Needs review";
+}
+
+export function derive(files: Entry[]) {
+  return structuredClone(files).reverse().sort((a, b) =>
+    a.received && b.received ? b.received.localeCompare(a.received)
+      : Number(!!a.received) - Number(!!b.received)
+  ).map(file => {
+    const due = demo.due[file.month];
+    const daysLate = !file.received || file.version === 1
+      ? Math.max(0, days(due, file.received ?? demo.now)) : 0;
+    const detail = outcome(file, files);
+    const result = file.failed?.length ? "Failed" : detail;
+    const line = result === "Failed" ? detail
+      : result === "Loaded" ? `${file.records!.toLocaleString("en-US")} records`
+      : result === "Overdue" ? `${daysLate} days late` : "";
+    const steps = [0, 0, 1, 1, 2].map((offset, i) => {
+      if (!file.received) return "Waiting";
+      if (file.failed?.includes(i + 1)) return "Failed";
+      if ((file.duplicateOf && i >= 2) || (file.failed?.length && i === 4)) return "Skipped";
+      return new Date(Date.parse(file.received + "Z") + offset * 60000).toISOString().slice(0, 16);
+    });
+    const matched = file.version ? columns[file.type].filter(c =>
+      !file.errors?.some(e => e.column === c.name)).length : null;
+    return { ...file, due, daysLate, result, line, steps, matched,
+      note: result === "Loaded" ? "Complete, with no errors." : file.note };
+  });
+}
+
+export function summary(files: ReturnType<typeof derive>) {
+  const november = files.filter(f => f.month === "November" && !f.duplicateOf);
+  const types = Object.keys(columns) as Entry["type"][];
+  const latest = types.map(type => november.find(f => f.type === type)!);
+  const ready = types.filter(type => november.some(f => f.type === type && f.result === "Loaded")).length;
+  const boxes = latest.map(file => {
+    const format = (stamp: string, time = false) => new Date(stamp + "Z").toLocaleString("en-US", {
+      timeZone: "UTC", month: "short", day: "numeric",
+      ...(time ? { hour: "numeric", minute: "2-digit" } : {}),
+    }).replace(" at ", ", ");
+    if (file.result === "Overdue") return {
+      first: "Expected " + format(file.due, true), second: "Nothing received, " + file.line,
+    };
+    if (file.result === "Loaded") return {
+      first: file.line,
+      second: "Loaded " + format(file.received!) + ", " +
+        (file.version === 1 ? "first version" : "version " + file.version),
+    };
+    return {
+      first: "Version " + file.version + " stopped at the " +
+        (file.failed?.includes(3) ? "file" : "layout") + " check",
+      second: file.review?.owner ? "In review with " + file.review.owner : "Needs review",
+    };
+  });
+  return { ready, total: types.length, latest, boxes, deadline: demo.deadline, daysLeft: days(demo.now, demo.deadline) };
+}

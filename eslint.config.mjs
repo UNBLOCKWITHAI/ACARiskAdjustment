@@ -22,6 +22,17 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    files: ["{app,components}/**/*.{js,jsx,ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          regex: "^(?!@/lib/data$)(?:.*/)?lib/data(?:/.*)?$",
+          message: "Import data only from @/lib/data.",
+        }],
+      }],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
