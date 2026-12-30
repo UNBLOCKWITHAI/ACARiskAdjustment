@@ -26,6 +26,16 @@ test("shows the File History heading", async ({ page }) => {
   await expect(menu).toBeVisible();
 });
 
+test("uses Inter on the body and outlines Files on keyboard focus", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("body")).toHaveCSS("font-family", /^["']?Inter["']?(?:,|$)/);
+  await page.keyboard.press("Tab");
+  const files = page.getByRole("link", { name: "Files", exact: true });
+  await expect(files).toBeFocused();
+  await expect(files).toHaveCSS("outline-style", "solid");
+  await expect(files).toHaveCSS("outline-width", "3px");
+});
+
 for (const width of [1280, 1440]) {
   test(`keeps the layout within ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

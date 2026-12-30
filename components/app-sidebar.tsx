@@ -34,7 +34,7 @@ export function AppSidebar() {
                   aria-current={current ? "page" : undefined}
                   disabled={!current}
                   render={current ? <Link href="/" /> : undefined}
-                  className="h-10 gap-2.5 rounded-lg px-3 text-sm text-sidebar-foreground disabled:opacity-100 data-active:font-semibold data-active:ring-1 data-active:ring-selected-border focus-visible:ring-0 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-[18px]"
+                  className="h-10 gap-2.5 rounded-lg px-3 text-sm text-sidebar-foreground disabled:opacity-100 data-active:font-semibold data-active:ring-1 data-active:ring-selected-border focus-visible:ring-0 focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-[18px]"
                 >
                   <Icon aria-hidden />
                   <span>{label}</span>
