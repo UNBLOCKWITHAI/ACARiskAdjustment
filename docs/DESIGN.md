@@ -9,6 +9,15 @@ Read this before building any screen. The values come from the mockups. If a pic
 | File History, and the left menu on every screen | `docs/mockups/1-File-History.png` |
 | File details | `docs/mockups/2-File-details.png` |
 | Load files | `docs/mockups/3-Load-files.png` |
+| Details of an overdue file | `docs/mockups/4-Details-overdue.png` |
+| Details of a duplicate | `docs/mockups/5-Details-duplicate.png` |
+| Details of a loaded file | `docs/mockups/6-Details-loaded.png` |
+| Details of a failed file nobody has taken | `docs/mockups/7-Details-needs-review.png` |
+| First 20 rows | `docs/mockups/8-First-20-rows.png` |
+| No results | `docs/mockups/9-No-results.png` |
+| Something went wrong | `docs/mockups/10-Something-went-wrong.png` |
+| Load files, after the steps have run | `docs/mockups/11-Load-results.png` |
+| User menu | `docs/mockups/12-User-menu.png` |
 | Logo | `docs/mockups/logo.svg` |
 
 The mockups are drawn for a window 1440 pixels wide.
@@ -95,13 +104,16 @@ Use Inter everywhere. Use JetBrains Mono only for column names from a file, at 1
 | Type, Month, Review, Owner, Reason | Select |
 | File type on Load files | Radio Group |
 | Comment box | Textarea |
+| First 20 rows | Dialog |
+| Question before “Reset demo” | Alert Dialog |
+| Menu under the user’s name | Dropdown Menu |
 
-Two parts have no matching component, so we build each once in `components` and reuse it: the progress tracker and the file drop area. File details opens beside the list, which gets narrower and stays usable. Its story will name the component.
+Three parts have no matching component, so we build each once in `components` and reuse it: the progress tracker, the file drop area and the File details panel. The panel opens beside the list, which gets narrower and stays usable.
 
 ## Rules for every screen
 
 - Write in plain words and sentence case. Don’t invent wording that isn’t in the story or the mockup.
 - Everything clickable works with the keyboard and shows the orange outline.
 - Light colors only. No dark mode and no phone layout in Phase 1.
-- Nothing scrolls sideways at widths of 1280 and 1440, except inside the file list.
+- Nothing scrolls sideways at widths of 1280 and 1440, except inside the file list and the first 20 rows.
 - All names, files and numbers are made up.
