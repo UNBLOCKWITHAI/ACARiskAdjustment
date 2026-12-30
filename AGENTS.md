@@ -11,6 +11,14 @@ made-up data.
 - Work on a new branch and open one pull request per story.
 - Run `npm run check` before you say a story is done, and report the result.
 - Never delete, skip or weaken a test to make it pass.
+- Before building or changing a screen, read `docs/DESIGN.md` and the
+  mockup it names. Take colors from the shared theme, never typed into
+  a screen.
+- Build screens from the components in `components/ui`. If one is missing,
+  add it with the shadcn command. Never hand-build a button, table, menu,
+  tab or input.
+- If you notice a problem outside the story, list it at the end of your
+  report. Do not fix it.
 
 ## Never
 - Use real member or patient data. All data is made up.
