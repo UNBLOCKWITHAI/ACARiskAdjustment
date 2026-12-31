@@ -1,6 +1,6 @@
 import { getFiles } from "@/lib/data";
 import { MonthSummary } from "@/components/month-summary";
-import { FileTable } from "@/components/file-table";
+import { FileTabs } from "@/components/file-tabs";
 
 export default async function Home() {
   return (
@@ -9,7 +9,7 @@ export default async function Home() {
         File History
       </h1>
       <MonthSummary />
-      <FileTable files={await getFiles()} />
+      <FileTabs files={await getFiles()} />
     </main>
   );
 }

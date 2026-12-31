@@ -31,7 +31,7 @@ for (const width of [1440, 1280]) {
         node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight
       ))).toBe(true);
       const bottom = await summary.evaluate(el => el.getBoundingClientRect().bottom);
-      const top = await page.getByRole("table").evaluate(el => el.getBoundingClientRect().top);
+      const top = await page.getByRole("tablist", { name: "Files by result" }).evaluate(el => el.getBoundingClientRect().top);
       expect(top - bottom).toBe(24);
       expect(errors).toEqual([]);
     });

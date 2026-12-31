@@ -39,7 +39,7 @@ const columns = [
 export function FileTable({ files }: { files: Files }) {
   const table = useTable({ features: {}, columns, data: files });
   return (
-    <div className="mt-6 [&>[data-slot=table-container]]:focus-visible:outline-3 [&>[data-slot=table-container]]:focus-visible:outline-offset-2 [&>[data-slot=table-container]]:focus-visible:outline-ring">
+    <div className="[&>[data-slot=table-container]]:focus-visible:outline-3 [&>[data-slot=table-container]]:focus-visible:outline-offset-2 [&>[data-slot=table-container]]:focus-visible:outline-ring">
       <Table aria-label="Files" className="min-w-[1040px] table-fixed">
         <TableHeader>
           <TableRow>
