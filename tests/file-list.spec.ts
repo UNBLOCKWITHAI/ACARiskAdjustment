@@ -98,6 +98,8 @@ test("shows the keyboard outline on the scrollable table at 1280px", async ({ pa
   const container = page.locator('[data-slot="table-container"]');
   await page.getByRole("link", { name: "Files", exact: true }).focus();
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await expect(container).toBeFocused();
   await expect(container).toHaveCSS("outline-style", "solid");
   await expect(container).toHaveCSS("outline-color", "rgb(255, 105, 0)");
