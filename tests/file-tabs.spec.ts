@@ -57,6 +57,7 @@ test("arrows move focus and Enter or Space selects a result", async ({ page }) =
   const tabs = page.getByRole("tab");
   await page.getByRole("link", { name: "Files", exact: true }).focus();
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await expectOutline(tabs.first());
   await page.keyboard.press("ArrowRight");
   await expectOutline(tabs.nth(1));
@@ -69,6 +70,9 @@ test("arrows move focus and Enter or Space selects a result", async ({ page }) =
   await page.keyboard.press("Space");
   await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("rowheader")).toHaveCount(10);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await expectOutline(page.getByRole("tabpanel"));
 });
@@ -84,7 +88,9 @@ for (const width of [1440, 1280]) {
     const row = (await list.boundingBox())!;
     const table = (await container.boundingBox())!;
     expect(table.width).toBe(row.width);
-    expect(table.y - row.y - row.height).toBe(16);
+    const filters = (await page.getByRole("group", { name: "File filters" }).boundingBox())!;
+    expect(filters.y - row.y - row.height).toBe(16);
+    expect(table.y - filters.y - filters.height).toBe(16);
     expect(await list.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     for (const [index, tab] of (await list.getByRole("tab").all()).entries()) {
       await expect(tab).toHaveCSS("height", "44px");

@@ -35,6 +35,10 @@
 }
 
 @theme inline {
+  --color-popover: var(--color-background);
+  --color-popover-foreground: var(--color-foreground);
+  --color-accent: var(--color-row-open);
+  --color-accent-foreground: var(--color-foreground);
   --color-primary: var(--color-foreground);
   --color-primary-foreground: var(--color-background);
   --color-sidebar-primary: var(--color-foreground);
