@@ -1,4 +1,5 @@
 import { getFiles } from "@/lib/data";
+import { MonthSummary } from "@/components/month-summary";
 import { FileTable } from "@/components/file-table";
 
 export default async function Home() {
@@ -7,6 +8,7 @@ export default async function Home() {
       <h1 className="flex h-11 items-center text-[28px]/9 font-bold tracking-tight">
         File History
       </h1>
+      <MonthSummary />
       <FileTable files={await getFiles()} />
     </main>
   );
