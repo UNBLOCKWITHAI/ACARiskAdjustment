@@ -96,3 +96,28 @@ test("dates and results agree across time zones", async () => {
     else process.env.TZ = original;
   }
 });
+
+const checked = (expected: string, check = "Match", actual = expected) => ({ expected, actual, check });
+
+test("column checks follow schema order for all starting files", async () => {
+  const files = await getFiles();
+  const medical = [checked("claim_id"), checked("member_id", "Not found", ""),
+    checked("", "Not expected", "mbr_id"), checked("service_date")];
+  const wrong = "Wrong type. Needs a number, found $125.00";
+  const ids = [...medical, checked("paid_amount")];
+  expect(files.filter(f => f.result === "Failed").map(f => [f.name, f.expectedCount, f.columnChecks])).toEqual([
+    ["med_nov_v3.csv", 12, ids],
+    ["med_nov_fix.csv", 12, [...medical, checked("billed_amount", wrong), checked("paid_amount", wrong)]],
+    ["med_nov.csv", 12, ids],
+    ["rx_oct.csv", 11, ["claim_id", "member_id", "fill_date", "paid_amount"].map(name => checked(name))],
+  ]);
+  expect(files.filter(f => f.result !== "Failed").map(f => f.columnChecks)).toEqual([[], [], [], [], [], []]);
+});
+
+test("version 4 has only a service date format error", () => {
+  const message = "Wrong format. Needs YYYY-MM-DD, found 14/11/2026";
+  const [file] = derive([{ name: "med_nov_v4.csv", type: "Medical", month: "November", version: 4,
+    received: "2026-12-14T16:10", uploader: "Dana Lee", failed: [4], errors: [{ column: "service_date", message }] }]);
+  expect(file.columnChecks).toEqual([checked("claim_id"), checked("member_id"),
+    checked("service_date", message), checked("paid_amount")]);
+});

@@ -21,6 +21,22 @@ function outcome(file: Entry, files: Entry[]) {
   return file.review?.owner ? `In review, ${file.review.owner}` : "Needs review";
 }
 
+function columnChecks(file: Entry) {
+  const schema = columns[file.type];
+  const errors = file.errors?.filter(error => error.column) ?? [];
+  const rows = schema.filter(c => c.key || errors.some(e => e.column === c.name)).map(c => {
+    const check = errors.find(e => e.column === c.name)?.message ?? "Match";
+    return { expected: c.name, actual: check === "Not found" ? "" : c.name, check };
+  });
+  let position = rows.length;
+  for (const error of errors) {
+    const index = rows.findIndex(row => row.expected === error.column);
+    if (index >= 0) position = index + 1;
+    else rows.splice(position++, 0, { expected: "", actual: error.column!, check: error.message });
+  }
+  return rows;
+}
+
 export function derive(files: Entry[]) {
   return structuredClone(files).reverse().sort((a, b) =>
     a.received && b.received ? b.received.localeCompare(a.received)
@@ -43,6 +59,9 @@ export function derive(files: Entry[]) {
     const matched = file.version ? columns[file.type].filter(c =>
       !file.errors?.some(e => e.column === c.name)).length : null;
     return { ...file, due, daysLate, result, line, steps, matched,
+      expectedCount: columns[file.type].length,
+      columnChecks: result === "Failed" ? columnChecks(file) : [],
+      fileErrors: file.errors?.filter(e => !e.column).map(e => e.message) ?? [],
       note: result === "Loaded" ? "Complete, with no errors." : file.note };
   });
 }

@@ -55,7 +55,7 @@ for (const [name, result, subtitle, words, colors] of [
     await visit(page, name);
     const details = panel(page);
     await expect(details.getByRole("heading", { level: 2 })).toHaveText(name);
-    await expect(details.locator("p")).toHaveText(subtitle);
+    await expect(details.locator("header h2 + p")).toHaveText(subtitle);
     await expect(details.locator('[data-slot="badge"]')).toHaveText(result);
     await expect(close(page)).not.toBeFocused();
     await expect(details.getByRole("button")).toHaveCount(1);
@@ -77,25 +77,25 @@ test("row, keyboard, Recent, address and Back", async ({ page }) => {
   expect(await page.evaluate(() => scrollY)).toBe(0);
   const duplicate = narrow(page).getByRole("link").nth(2);
   await duplicate.click();
-  await expect(panel(page).getByRole("heading")).toHaveText("med_nov_fix2.csv");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("med_nov_fix2.csv");
   await expect(duplicate).toBeFocused();
   await expect(recent(page)).toHaveText(["med_nov_fix2.csv", "med_nov_v3.csv"]);
   await page.keyboard.press("Escape");
   await expect(full(page).nth(2)).toBeFocused();
   await expect(page).toHaveURL("/");
   await page.goBack();
-  await expect(panel(page).getByRole("heading")).toHaveText("med_nov_fix2.csv");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("med_nov_fix2.csv");
   await recent(page).last().click();
   await expect(page).toHaveURL("/?file=med_nov_v3.csv");
   await page.goBack();
-  await expect(panel(page).getByRole("heading")).toHaveText("med_nov_fix2.csv");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("med_nov_fix2.csv");
   await page.getByRole("link", { name: "Files", exact: true }).click();
   await expect(page).toHaveURL("/");
   await full(page).first().press("Enter");
   await expect(close(page)).toBeFocused();
   await expect(page).toHaveURL("/?file=enroll_nov");
   await visit(page, "rx_oct.csv");
-  await expect(panel(page).getByRole("heading")).toHaveText("rx_oct.csv");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("rx_oct.csv");
 });
 
 test("preserves choices and restores focus", async ({ page }) => {
@@ -132,7 +132,7 @@ test("Recent excludes overdue and survives refresh", async ({ page }) => {
   await page.reload();
   await ready(page);
   await expect(recent(page)).toHaveText(expected);
-  await expect(panel(page).getByRole("heading")).toHaveText("med_oct.csv");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("med_oct.csv");
 });
 
 test("unknown file shows normal history", async ({ page }) => {
@@ -191,7 +191,66 @@ test("switching files scrolls to the top and keeps focus on the chosen link", as
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   const last = narrow(page).getByRole("link").last();
   await last.click();
-  await expect(panel(page).getByRole("heading")).toHaveText("enroll_oct.csv");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("enroll_oct.csv");
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(last).toBeFocused();
 });
+
+const match = (name: string) => [name, name, "Match"];
+const medical = [match("claim_id"), ["member_id", "", "Not found"], ["", "mbr_id", "Not expected"], match("service_date")];
+const amount = (name: string) => [name, name, "Wrong type. Needs a number, found $125.00"];
+const cutoff = "The file is cut off in the last row.";
+const failedText = "rgb(161, 26, 16)";
+
+for (const [name, title, matches, sentence, rows] of [
+  ["med_nov_v3.csv", "2 errors", "11 of 12", "", [...medical, match("paid_amount")]],
+  ["med_nov_fix.csv", "4 errors", "9 of 12", "", [...medical, amount("billed_amount"), amount("paid_amount")]],
+  ["med_nov.csv", "3 errors", "11 of 12", cutoff, [...medical, match("paid_amount")]],
+  ["rx_oct.csv", "1 error", "11 of 11", cutoff, ["claim_id", "member_id", "fill_date", "paid_amount"].map(match)],
+] as const) {
+  test("column checks for " + name, async ({ page }) => {
+    await visit(page, name);
+    const section = panel(page).locator("section");
+    await expect(section.getByRole("heading", { level: 3 })).toHaveText(title);
+    await expect(section.locator("span")).toHaveText(matches + " columns match");
+    await expect(section.locator("p")).toHaveText(sentence ? [sentence] : []);
+    if (sentence) await expect(section.locator("p")).toHaveCSS("color", failedText);
+    const table = section.getByRole("table", { name: "Column checks" });
+    await expect(table.getByRole("columnheader")).toHaveText(["Expected", "In this file", "Check"]);
+    const body = table.locator("tbody tr");
+    await expect(body).toHaveCount(rows.length);
+    for (const [i, row] of rows.entries()) {
+      const cells = body.nth(i).getByRole("cell");
+      await expect(cells).toHaveText([...row]);
+      await expect(cells.last()).toHaveCSS("color", row[2] === "Match" ? "rgb(10, 92, 66)" : failedText);
+    }
+    for (const cell of await section.locator("td:nth-child(-n+2)").all()) {
+      await expect(cell).toHaveCSS("font-family", /JetBrains.?Mono/i);
+    }
+    for (const item of await section.locator("h3, span, p, th, td:last-child").all()) {
+      await expect(item).toHaveCSS("font-family", /Inter/i);
+    }
+  });
+}
+
+test("only failed files show column checks", async ({ page }) => {
+  for (const name of ["enroll_nov", "med_nov_fix2.csv", "rx_oct_v2.csv"]) {
+    await visit(page, name);
+    await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(name);
+    await expect(panel(page).getByRole("heading", { level: 3 })).toHaveCount(0);
+    await expect(panel(page).getByRole("table")).toHaveCount(0);
+  }
+});
+
+for (const width of [1440, 1280]) {
+  test("long checks wrap at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await visit(page, "med_nov_fix.csv");
+    const table = panel(page).getByRole("table", { name: "Column checks" });
+    await expect(table).toBeVisible();
+    expect(await table.evaluate(t => [document.documentElement, t.parentElement!, t].map(
+      el => el.scrollWidth <= el.clientWidth
+    ))).toEqual([true, true, true]);
+    expect((await table.locator("tbody tr").last().boundingBox())!.height).toBeGreaterThan(50);
+  });
+}

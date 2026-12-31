@@ -1,3 +1,4 @@
+import { FileErrors } from "./file-errors";
 import { X } from "lucide-react";
 import type { getFiles } from "@/lib/data";
 import { Button } from "./ui/button";
@@ -38,6 +39,7 @@ export function FileDetails({ file, close, closeRef }: {
         </div>
         <ProgressTracker {...file} />
       </header>
+      {file.result === "Failed" && <FileErrors file={file} />}
     </section>
   );
 }
