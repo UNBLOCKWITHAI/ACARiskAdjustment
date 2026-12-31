@@ -93,7 +93,7 @@ test("links to a working page icon", async ({ page }) => {
   expect((await page.request.get(url)).status()).toBe(200);
 });
 
-test("shows the keyboard outline on the scrollable table at 1280px", async ({ page }) => {
+test("shows the keyboard outline on the first file and scrolls the table at 1280px", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const container = page.locator('[data-slot="table-container"]');
   await expect(page.getByRole("tab").first()).toHaveAttribute("tabindex", "0");
@@ -105,9 +105,14 @@ test("shows the keyboard outline on the scrollable table at 1280px", async ({ pa
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
-  await expect(container).toBeFocused();
-  await expect(container).toHaveCSS("outline-style", "solid");
-  await expect(container).toHaveCSS("outline-color", "rgb(255, 105, 0)");
-  await expect(container).toHaveCSS("outline-width", "3px");
-  await expect(container).toHaveCSS("outline-offset", "2px");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const first = page.getByRole("table").getByRole("link").first();
+  await expect(first).toBeFocused();
+  await expect(first).toHaveCSS("outline-style", "solid");
+  await expect(first).toHaveCSS("outline-color", "rgb(255, 105, 0)");
+  await expect(first).toHaveCSS("outline-width", "3px");
+  await expect(first).toHaveCSS("outline-offset", "2px");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => container.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
 });

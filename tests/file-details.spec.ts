@@ -1,0 +1,197 @@
+import { expect, test, type Page, type Locator } from "@playwright/test";
+
+const green = "rgb(28, 138, 99)";
+const red = "rgb(201, 39, 27)";
+const gray = "rgb(223, 225, 229)";
+const stopped = "rgb(139, 144, 153)";
+const panel = (page: Page) => page.getByRole("region", { name: "File details" });
+const narrow = (page: Page) => page.getByRole("list", { name: "Files", exact: true });
+const recent = (page: Page) => page.getByRole("list", { name: "Recent" }).getByRole("link");
+const search = (page: Page) => page.getByRole("textbox", { name: "Search files" });
+const close = (page: Page) => page.getByRole("button", { name: "Close details" });
+const full = (page: Page) => page.getByRole("table").getByRole("link");
+
+async function ready(page: Page) {
+  await expect(page.locator("[data-ready]")).toBeVisible();
+  await expect(recent(page)).toHaveCount(2);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+async function visit(page: Page, name = "") {
+  await page.goto(name ? "/?file=" + name : "/");
+  await ready(page);
+}
+
+const errors = new WeakMap<Page, string[]>();
+
+test.beforeEach(async ({ page }) => {
+  const messages: string[] = [];
+  errors.set(page, messages);
+  page.on("pageerror", error => messages.push(error.message));
+  page.on("console", message => {
+    if (message.type() === "error") messages.push(message.text());
+  });
+});
+
+test.afterEach(async ({ page }) => {
+  expect(errors.get(page)).toEqual([]);
+});
+
+for (const [name, result, subtitle, words, colors] of [
+  ["enroll_nov", "Overdue", "Enrollment, November. Expected Dec 7, 5:00 PM",
+    Array(5).fill("Waiting"), Array(5).fill(gray)],
+  ["med_nov_v3.csv", "Failed", "Medical, November. Version 3, uploaded by Dana Lee",
+    ["2:05 PM", "2:05 PM", "2:06 PM", "Failed", "Skipped"], [green, green, green, red, gray]],
+  ["med_nov_fix2.csv", "Not processed", "Medical, November. Uploaded by Sam Ortiz",
+    ["9:12 AM", "Duplicate", "Skipped", "Skipped", "Skipped"], [green, stopped, gray, gray, gray]],
+  ["med_nov.csv", "Failed", "Medical, November. Version 1, uploaded by Dana Lee",
+    ["8:47 AM", "8:47 AM", "Failed", "Failed", "Skipped"], [green, green, red, red, gray]],
+  ["rx_oct.csv", "Failed", "Pharmacy, October. Version 1, uploaded by Dana Lee",
+    ["3:18 PM", "3:18 PM", "Failed", "3:19 PM", "Skipped"], [green, green, red, green, gray]],
+  ["rx_oct_v2.csv", "Loaded", "Pharmacy, October. Version 2, uploaded by Dana Lee",
+    ["10:30 AM", "10:30 AM", "10:31 AM", "10:31 AM", "10:32 AM"], Array(5).fill(green)],
+] as const) {
+  test("details for " + name, async ({ page }) => {
+    await visit(page, name);
+    const details = panel(page);
+    await expect(details.getByRole("heading", { level: 2 })).toHaveText(name);
+    await expect(details.locator("p")).toHaveText(subtitle);
+    await expect(details.locator('[data-slot="badge"]')).toHaveText(result);
+    await expect(close(page)).not.toBeFocused();
+    await expect(details.getByRole("button")).toHaveCount(1);
+    await expect(narrow(page).locator('[aria-current="true"]')).toContainText(name);
+    const steps = details.getByRole("listitem");
+    await expect(steps.locator(":scope > span:first-of-type")).toHaveText(["Received", "Identified", "File check", "Layout check", "Loaded"]);
+    await expect(steps.locator(":scope > span:last-child")).toHaveText([...words]);
+    for (const [i, color] of colors.entries()) {
+      await expect(steps.nth(i).locator("div span").first()).toHaveCSS("background-color", color);
+      await expect(steps.nth(i).locator("div span").last()).toHaveCSS("background-color", color === green ? green : gray);
+    }
+  });
+}
+
+test("row, keyboard, Recent, address and Back", async ({ page }) => {
+  await visit(page);
+  await page.getByRole("row").filter({ hasText: "med_nov_v3.csv" }).getByRole("cell").last().click();
+  await expect(close(page)).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  const duplicate = narrow(page).getByRole("link").nth(2);
+  await duplicate.click();
+  await expect(panel(page).getByRole("heading")).toHaveText("med_nov_fix2.csv");
+  await expect(duplicate).toBeFocused();
+  await expect(recent(page)).toHaveText(["med_nov_fix2.csv", "med_nov_v3.csv"]);
+  await page.keyboard.press("Escape");
+  await expect(full(page).nth(2)).toBeFocused();
+  await expect(page).toHaveURL("/");
+  await page.goBack();
+  await expect(panel(page).getByRole("heading")).toHaveText("med_nov_fix2.csv");
+  await recent(page).last().click();
+  await expect(page).toHaveURL("/?file=med_nov_v3.csv");
+  await page.goBack();
+  await expect(panel(page).getByRole("heading")).toHaveText("med_nov_fix2.csv");
+  await page.getByRole("link", { name: "Files", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await full(page).first().press("Enter");
+  await expect(close(page)).toBeFocused();
+  await expect(page).toHaveURL("/?file=enroll_nov");
+  await visit(page, "rx_oct.csv");
+  await expect(panel(page).getByRole("heading")).toHaveText("rx_oct.csv");
+});
+
+test("preserves choices and restores focus", async ({ page }) => {
+  await visit(page);
+  await page.getByRole("tab", { name: /Failed/ }).click();
+  await search(page).fill("nov");
+  await full(page).first().click();
+  await expect(narrow(page).getByRole("link")).toContainText(["med_nov_v3.csv", "med_nov_fix.csv", "med_nov.csv"]);
+  await expect(narrow(page).getByRole("link")).toHaveCount(3);
+  await close(page).click();
+  await expect(full(page).first()).toBeFocused();
+  await expect(search(page)).toHaveValue("nov");
+  await expect(page.getByRole("tab", { selected: true })).toHaveText("Failed 3");
+  await page.getByRole("combobox", { name: "Type" }).click();
+  await page.getByRole("option", { name: "Medical" }).click();
+  await full(page).first().click();
+  await expect(close(page)).toBeFocused();
+  await search(page).fill("missing");
+  await expect(page.getByText("No files match")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(search(page)).toBeFocused();
+  await expect(page.getByRole("combobox", { name: "Type" })).toContainText("Medical");
+});
+
+test("Recent excludes overdue and survives refresh", async ({ page }) => {
+  await visit(page);
+  await full(page).filter({ hasText: "rx_nov.csv" }).click();
+  await narrow(page).getByRole("link").first().click();
+  await expect(page).toHaveURL("/?file=enroll_nov");
+  await narrow(page).getByText("med_oct.csv").click();
+  const expected = ["med_oct.csv", "rx_nov.csv"];
+  await expect(recent(page)).toHaveText(expected);
+  await page.reload();
+  await ready(page);
+  await expect(recent(page)).toHaveText(expected);
+  await expect(panel(page).getByRole("heading")).toHaveText("med_oct.csv");
+});
+
+test("unknown file shows normal history", async ({ page }) => {
+  await visit(page, "nope.csv");
+  await expect(panel(page)).toHaveCount(0);
+  await expect(full(page)).toHaveCount(10);
+  await expect(page.getByRole("tablist")).toBeVisible();
+});
+
+async function outline(item: Locator) {
+  await expect(item).toBeFocused();
+  await expect(item).toHaveCSS("outline", "3px solid rgb(255, 105, 0)");
+  await expect(item).toHaveCSS("outline-offset", "2px");
+}
+
+test("keyboard outlines for links and close", async ({ page }) => {
+  await visit(page);
+  await page.getByRole("link", { name: "Files", exact: true }).focus();
+  for (const link of await recent(page).all()) {
+    await page.keyboard.press("Tab");
+    await outline(link);
+  }
+  await page.getByRole("tabpanel").focus();
+  for (const link of await full(page).all()) {
+    await page.keyboard.press("Tab");
+    await outline(link);
+  }
+  await page.keyboard.press("Enter");
+  await outline(close(page));
+  await search(page).focus();
+  for (const link of await narrow(page).getByRole("link").all()) {
+    await page.keyboard.press("Tab");
+    await outline(link);
+  }
+  await page.keyboard.press("Tab");
+  await outline(close(page));
+});
+
+for (const [width, listWidth, panelWidth] of [[1440,502,722], [1280,422,642]]) {
+  test("split layout at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await visit(page, "med_nov_v3.csv");
+    await expect(page.locator("[data-ready]")).toHaveCSS("width", listWidth + "px");
+    await expect(panel(page)).toHaveCSS("width", panelWidth + "px");
+    expect((await panel(page).boundingBox())!.height).toBeGreaterThanOrEqual(1000);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(narrow(page).getByRole("link").first()).toHaveCSS("height", "69px");
+    await expect(page.getByRole("button", { name: "Load files" })).toHaveCount(0);
+  });
+}
+
+test("switching files scrolls to the top and keeps focus on the chosen link", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await visit(page, "med_nov_v3.csv");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const last = narrow(page).getByRole("link").last();
+  await last.click();
+  await expect(panel(page).getByRole("heading")).toHaveText("enroll_oct.csv");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(last).toBeFocused();
+});

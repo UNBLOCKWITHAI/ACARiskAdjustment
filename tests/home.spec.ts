@@ -7,9 +7,10 @@ test("shows the File History heading", async ({ page }) => {
     exact: true,
     level: 1,
   })).toBeVisible();
+  await expect(page.locator("[data-ready]")).toBeVisible();
   const menu = page.getByRole("navigation");
   await expect(menu.getByRole("listitem")).toHaveText([
-    "Files", "Reviews1", "Schedule1", "Schemas", "Settings",
+    "Files", "Reviews1", "Schedule1", "Schemas", "med_nov_v3.csv", "rx_nov.csv", "Settings",
   ]);
   await expect(menu.locator('[aria-current="page"]')).toHaveText(["Files"]);
   await expect(menu.locator("[data-active]")).toHaveText(["Files"]);

@@ -1,5 +1,8 @@
 "use client";
 
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { getFile, readRecent, rememberFile } from "@/lib/data";
 import Image from "next/image";
 import Link from "next/link";
 import { Calendar, File, MessageSquare, PanelsTopLeft, SlidersHorizontal } from "lucide-react";
@@ -13,6 +16,38 @@ const items = [
   { label: "Settings", icon: SlidersHorizontal },
 ];
 
+function Recent() {
+  const name = useSearchParams().get("file");
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    async function update() {
+      const file = name && await getFile(name);
+      if (!active) return;
+      const stored = readRecent();
+      setRecent(file && file.received ? rememberFile(file.name, stored) : stored);
+    }
+    void update();
+    return () => { active = false; };
+  }, [name]);
+
+  return (
+    <li role="presentation" className="mt-5">
+      <p className="mb-1.5 px-3 text-[13px]/[18px] text-muted-foreground">Recent</p>
+      <SidebarMenu aria-label="Recent" className="gap-1">
+        {recent.map(file => (
+          <SidebarMenuItem key={file}>
+            <SidebarMenuButton render={<Link href={`/?file=${encodeURIComponent(file)}`} />}
+              className="h-9 px-3 text-sm text-sidebar-foreground focus-visible:ring-0 focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <span className="truncate">{file}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    </li>
+  );
+}
+
 export function AppSidebar({ reviews, schedule }: { reviews: number; schedule: number }) {
   return (
     <Sidebar collapsible="none" className="text-foreground h-auto w-[216px] shrink-0 border-r px-3.5 py-5">
@@ -25,7 +60,13 @@ export function AppSidebar({ reviews, schedule }: { reviews: number; schedule: n
       </div>
       <nav className="mt-[26px]">
         <SidebarMenu className="gap-1">
-          {items.map(({ label, icon: Icon }) => {
+          {items.flatMap(item => item.label === "Settings" ? [null, item] : [item]).map(item => {
+            if (!item) return (
+              <Suspense key="recent" fallback={null}>
+                <Recent />
+              </Suspense>
+            );
+            const { label, icon: Icon } = item;
             const current = label === "Files";
             const count = label === "Reviews" ? reviews : label === "Schedule" ? schedule : 0;
             return (

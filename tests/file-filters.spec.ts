@@ -133,6 +133,8 @@ test("keyboard opens, selects and dismisses each filter", async ({ page }) => {
   const press = (key: string) => page.keyboard.press(key);
   await page.getByRole("link", { name: "Files", exact: true }).focus();
   await press("Tab");
+  await press("Tab");
+  await press("Tab");
   await outline(search(page));
   await press("Tab");
   for (const [i, name] of controls.entries()) {
@@ -145,11 +147,13 @@ test("keyboard opens, selects and dismisses each filter", async ({ page }) => {
     await press("End");
     await expect(page.getByRole("option").last()).toHaveAttribute("data-highlighted", "");
     await press("Enter");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(item).toContainText(["Enrollment","October","Resolved"][i]);
     await expect(item).toBeFocused();
     await press("Enter");
     await expect(page.getByRole("listbox")).toBeVisible();
     await press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(item).toBeFocused();
   }
   await press("Tab");
