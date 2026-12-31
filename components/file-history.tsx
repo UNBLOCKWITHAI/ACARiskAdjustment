@@ -57,7 +57,7 @@ export function FileHistory({ files, children }: {
                 <span className="text-muted-foreground">{name}</span>
                 <SelectValue className="font-medium" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent align="start" alignItemWithTrigger={false}>
                 {options.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}
               </SelectContent>
             </Select>

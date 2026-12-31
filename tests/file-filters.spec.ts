@@ -87,6 +87,23 @@ test("keeps Overdue selected and clears every choice", async ({ page }) => {
   await files(page, names);
 });
 
+test("filter menus open below their triggers and highlight the current choice", async ({ page }) => {
+  const menu = page.locator('[data-slot="select-content"][data-open]');
+  for (const name of controls) {
+    const trigger = filter(page, name);
+    await trigger.click();
+    await expect(menu).toBeVisible();
+    await expect(menu).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    const box = (await trigger.boundingBox())!;
+    await expect.poll(async () => (await menu.boundingBox())?.y).toBeGreaterThanOrEqual(box.y + box.height);
+    await expect.poll(async () => (await menu.boundingBox())?.x).toBe(box.x);
+    const current = menu.getByRole("option", { selected: true });
+    await expect(current).toHaveCSS("background-color", "rgb(241, 242, 244)");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  }
+});
+
 test("longest choices fit with room for the arrow", async ({ page }) => {
   for (const [name, value, width] of [
     ["Type", "Enrollment", 158], ["Month", "November", 167], ["Review", "Needs review", 193],
