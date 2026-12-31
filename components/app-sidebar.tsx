@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getFile, readRecent, rememberFile } from "@/lib/data";
 import Image from "next/image";
@@ -16,7 +16,7 @@ const items = [
   { label: "Settings", icon: SlidersHorizontal },
 ];
 
-export function AppSidebar({ reviews, schedule }: { reviews: number; schedule: number }) {
+function Recent() {
   const name = useSearchParams().get("file");
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => {
@@ -32,6 +32,24 @@ export function AppSidebar({ reviews, schedule }: { reviews: number; schedule: n
   }, [name]);
 
   return (
+    <li role="presentation" className="mt-5">
+      <p className="mb-1.5 px-3 text-[13px]/[18px] text-muted-foreground">Recent</p>
+      <SidebarMenu aria-label="Recent" className="gap-1">
+        {recent.map(file => (
+          <SidebarMenuItem key={file}>
+            <SidebarMenuButton render={<Link href={`/?file=${encodeURIComponent(file)}`} />}
+              className="h-9 px-3 text-sm text-sidebar-foreground focus-visible:ring-0 focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <span className="truncate">{file}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    </li>
+  );
+}
+
+export function AppSidebar({ reviews, schedule }: { reviews: number; schedule: number }) {
+  return (
     <Sidebar collapsible="none" className="text-foreground h-auto w-[216px] shrink-0 border-r px-3.5 py-5">
       <div className="flex items-center gap-2.5 px-3">
         <Image alt="" src="/logo.svg" width={22} height={25} />
@@ -44,19 +62,9 @@ export function AppSidebar({ reviews, schedule }: { reviews: number; schedule: n
         <SidebarMenu className="gap-1">
           {items.flatMap(item => item.label === "Settings" ? [null, item] : [item]).map(item => {
             if (!item) return (
-              <li key="recent" role="presentation" className="mt-5">
-                <p className="mb-1.5 px-3 text-[13px]/[18px] text-muted-foreground">Recent</p>
-                <SidebarMenu aria-label="Recent" className="gap-1">
-                  {recent.map(file => (
-                    <SidebarMenuItem key={file}>
-                      <SidebarMenuButton render={<Link href={`/?file=${encodeURIComponent(file)}`} />}
-                        className="h-9 px-3 text-sm text-sidebar-foreground focus-visible:ring-0 focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                        <span className="truncate">{file}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </li>
+              <Suspense key="recent" fallback={null}>
+                <Recent />
+              </Suspense>
             );
             const { label, icon: Icon } = item;
             const current = label === "Files";

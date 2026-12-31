@@ -4,10 +4,13 @@ import { FileHistory } from "@/components/file-history";
 
 export const instant = false;
 
-export default async function Home() {
+export default async function Home({ searchParams }: {
+  searchParams: Promise<{ file?: string | string[] }>;
+}) {
+  const { file } = await searchParams;
   return (
     <main className="min-w-0 flex-1 flex">
-      <FileHistory files={await getFiles()}>
+      <FileHistory name={Array.isArray(file) ? file[0] : file} files={await getFiles()}>
         <MonthSummary />
       </FileHistory>
     </main>

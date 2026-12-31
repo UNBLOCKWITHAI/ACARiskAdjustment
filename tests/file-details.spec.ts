@@ -183,3 +183,15 @@ for (const [width, listWidth, panelWidth] of [[1440,502,722], [1280,422,642]]) {
     await expect(page.getByRole("button", { name: "Load files" })).toHaveCount(0);
   });
 }
+
+test("switching files scrolls to the top and keeps focus on the chosen link", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await visit(page, "med_nov_v3.csv");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const last = narrow(page).getByRole("link").last();
+  await last.click();
+  await expect(panel(page).getByRole("heading")).toHaveText("enroll_oct.csv");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(last).toBeFocused();
+});

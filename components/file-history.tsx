@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { FileDetails } from "./file-details";
 import { useEffect, useRef, useState } from "react";
 import type { getFiles } from "@/lib/data";
@@ -16,12 +16,12 @@ const filters = [
 ] as const;
 const defaults = { Type: "All", Month: "All", Review: "Any" };
 
-export function FileHistory({ files, children }: {
+export function FileHistory({ name, files, children }: {
+  name?: string;
   files: Awaited<ReturnType<typeof getFiles>>;
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  const name = useSearchParams().get("file");
   const file = files.find(item => item.name === name);
   const closeRef = useRef<HTMLButtonElement>(null);
   const previous = useRef(file?.name);
@@ -47,9 +47,9 @@ export function FileHistory({ files, children }: {
   useEffect(() => {
     const root = list.current;
     root?.setAttribute("data-ready", "true");
-    if (file && !previous.current) {
+    if (file && file.name !== previous.current) {
       window.scrollTo(0, 0);
-      closeRef.current?.focus({ preventScroll: true });
+      if (!previous.current) closeRef.current?.focus({ preventScroll: true });
     } else if (!file && restore.current) {
       const target = root?.querySelector<HTMLAnchorElement>(`table a[href="/?file=${encodeURIComponent(restore.current)}"]`);
       (target ?? search.current)?.focus();
