@@ -35,6 +35,7 @@
 }
 
 @theme inline {
+  --font-mono: var(--font-jetbrains);
   --color-popover: var(--color-background);
   --color-popover-foreground: var(--color-foreground);
   --color-accent: var(--color-row-open);
