@@ -85,3 +85,22 @@ for (const width of [1440, 1280]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });
 }
+
+test("links to a working page icon", async ({ page }) => {
+  const icon = page.locator('link[rel="icon"]').first();
+  await expect(icon).toHaveAttribute("href", /\S/);
+  const url = await icon.evaluate((link: HTMLLinkElement) => link.href);
+  expect((await page.request.get(url)).status()).toBe(200);
+});
+
+test("shows the keyboard outline on the scrollable table at 1280px", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const container = page.locator('[data-slot="table-container"]');
+  await page.getByRole("link", { name: "Files", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(container).toBeFocused();
+  await expect(container).toHaveCSS("outline-style", "solid");
+  await expect(container).toHaveCSS("outline-color", "rgb(255, 105, 0)");
+  await expect(container).toHaveCSS("outline-width", "3px");
+  await expect(container).toHaveCSS("outline-offset", "2px");
+});
