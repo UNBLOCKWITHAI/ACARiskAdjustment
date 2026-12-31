@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Calendar, File, MessageSquare, PanelsTopLeft, SlidersHorizontal } from "lucide-react";
-import { Sidebar, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { Sidebar, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 
 const items = [
   { label: "Files", icon: File },
@@ -13,7 +13,7 @@ const items = [
   { label: "Settings", icon: SlidersHorizontal },
 ];
 
-export function AppSidebar() {
+export function AppSidebar({ reviews, schedule }: { reviews: number; schedule: number }) {
   return (
     <Sidebar collapsible="none" className="text-foreground h-auto w-[216px] shrink-0 border-r px-3.5 py-5">
       <div className="flex items-center gap-2.5 px-3">
@@ -27,6 +27,7 @@ export function AppSidebar() {
         <SidebarMenu className="gap-1">
           {items.map(({ label, icon: Icon }) => {
             const current = label === "Files";
+            const count = label === "Reviews" ? reviews : label === "Schedule" ? schedule : 0;
             return (
               <SidebarMenuItem key={label} className={label === "Settings" ? "mt-6 border-t pt-3" : ""}>
                 <SidebarMenuButton
@@ -39,6 +40,11 @@ export function AppSidebar() {
                   <Icon aria-hidden />
                   <span>{label}</span>
                 </SidebarMenuButton>
+                {count > 0 && (
+                  <SidebarMenuBadge className="right-3 min-w-0 px-0 text-[13px]/[18px] font-semibold peer-data-[size=default]/menu-button:top-2.5">
+                    {count}
+                  </SidebarMenuBadge>
+                )}
               </SidebarMenuItem>
             );
           })}

@@ -2,20 +2,12 @@
 
 import { useTable } from "@tanstack/react-table";
 import type { getFiles } from "@/lib/data";
-import { Badge } from "./ui/badge";
+import { StatusBadge } from "./status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 import { ProgressBars } from "./progress-bars";
 
 type Files = Awaited<ReturnType<typeof getFiles>>;
 type FileRow = Files[number];
-
-const colors: Record<string, string> = {
-  Loaded: "bg-loaded text-loaded-foreground",
-  Failed: "bg-failed text-failed-foreground",
-  Overdue: "bg-overdue text-overdue-foreground",
-  "Not processed": "bg-not-processed text-not-processed-foreground",
-  Checking: "bg-checking text-checking-foreground",
-};
 
 const secondary = "mt-1 text-[13px]/[18px] font-normal text-muted-foreground";
 const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
@@ -36,9 +28,7 @@ const columns = [
       : f.version === 1 ? "New, v1" : `Revision, v${f.version}` },
   { id: "Progress", width: 14, content: (f: FileRow) => <ProgressBars {...f} /> },
   { id: "Result", width: 14, content: (f: FileRow) => <>
-    <Badge className={`h-auto rounded-full border-0 px-[9px] py-0.5 align-top text-[13px]/[18px] font-semibold ${colors[f.result]}`}>
-      {f.result}
-    </Badge>
+    <StatusBadge result={f.result} />
     {f.line && <div className={secondary}>{f.line}</div>}
   </> },
   { id: "Reason", width: 13, content: (f: FileRow) => f.review?.reason },
