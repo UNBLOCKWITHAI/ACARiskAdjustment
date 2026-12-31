@@ -96,6 +96,7 @@ test("links to a working page icon", async ({ page }) => {
 test("shows the keyboard outline on the scrollable table at 1280px", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const container = page.locator('[data-slot="table-container"]');
+  await expect(page.getByRole("tab").first()).toHaveAttribute("tabindex", "0");
   await page.getByRole("link", { name: "Files", exact: true }).focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
