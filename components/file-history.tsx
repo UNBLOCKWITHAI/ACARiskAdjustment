@@ -1,6 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { FileDetails } from "./file-details";
+import { useEffect, useRef, useState } from "react";
 import type { getFiles } from "@/lib/data";
 import { FileTabs } from "./file-tabs";
 import { Input } from "./ui/input";
@@ -18,6 +20,13 @@ export function FileHistory({ files, children }: {
   files: Awaited<ReturnType<typeof getFiles>>;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
+  const name = useSearchParams().get("file");
+  const file = files.find(item => item.name === name);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const previous = useRef(file?.name);
+  const restore = useRef<string | undefined>(undefined);
+  const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [values, setValues] = useState(defaults);
@@ -30,6 +39,34 @@ export function FileHistory({ files, children }: {
     (values.Review === "Any" || (file.result === "Failed" && file.line.startsWith(values.Review)))
   );
 
+  function close() {
+    restore.current = file?.name;
+    router.push("/", { scroll: false });
+  }
+
+  useEffect(() => {
+    const root = list.current;
+    root?.setAttribute("data-ready", "true");
+    if (file && !previous.current) {
+      window.scrollTo(0, 0);
+      closeRef.current?.focus({ preventScroll: true });
+    } else if (!file && restore.current) {
+      const target = root?.querySelector<HTMLAnchorElement>(`table a[href="/?file=${encodeURIComponent(restore.current)}"]`);
+      (target ?? search.current)?.focus();
+      restore.current = undefined;
+    }
+    previous.current = file?.name;
+    if (!file) return;
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        restore.current = file?.name;
+        router.push("/", { scroll: false });
+      }
+    }
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [file, router]);
+
   function clear() {
     setQuery("");
     setValues(defaults);
@@ -38,15 +75,16 @@ export function FileHistory({ files, children }: {
   }
 
   return (
-    <>
-      <div className="flex items-center justify-between">
+    <div className={file ? "grid w-full grid-cols-[calc(50%_-_110px)_minmax(0,1fr)]" : "w-full min-w-0"}>
+      <div ref={list} className={file ? "min-w-0 px-6 pt-7 pb-10" : "min-w-0 px-8 pt-7 pb-10"}>
+      <div className={file ? "flex flex-col gap-5" : "flex items-center justify-between"}>
         <h1 className="flex h-11 items-center text-[28px]/9 font-bold tracking-tight">File History</h1>
         <Input ref={search} aria-label="Search files" placeholder="Search files or comments"
-          className={`${control} w-[260px] px-3.5`} value={query}
+          className={`${control} ${file ? "w-full" : "w-[260px]"} px-3.5`} value={query}
           onChange={event => setQuery(event.target.value)} />
       </div>
-      {children}
-      <FileTabs files={matches} selected={tab} onSelect={setTab} clear={clear} controlClass={control}>
+      {!file && children}
+      <FileTabs current={file?.name} files={matches} selected={tab} onSelect={setTab} clear={clear} controlClass={control}>
         <div role="group" aria-label="File filters" className="flex gap-2.5">
           {filters.map(({ name, width, options }) => (
             <Select key={name} value={values[name]} onValueChange={value => {
@@ -64,6 +102,8 @@ export function FileHistory({ files, children }: {
           ))}
         </div>
       </FileTabs>
-    </>
+      </div>
+      {file && <FileDetails file={file} close={close} closeRef={closeRef} />}
+    </div>
   );
 }

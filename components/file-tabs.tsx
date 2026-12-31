@@ -1,6 +1,7 @@
 "use client";
 
 import type { getFiles } from "@/lib/data";
+import { NarrowFileList } from "./narrow-file-list";
 import { Button } from "./ui/button";
 import { FileTable } from "./file-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
@@ -8,7 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 const labels = ["All", "Failed", "Overdue", "Loaded", "Not processed"] as const;
 const focus = "focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-export function FileTabs({ files, selected, onSelect, children, clear, controlClass }: {
+export function FileTabs({ current, files, selected, onSelect, children, clear, controlClass }: {
+  current?: string;
   files: Awaited<ReturnType<typeof getFiles>>;
   selected: string;
   onSelect: (value: string) => void;
@@ -20,6 +22,21 @@ export function FileTabs({ files, selected, onSelect, children, clear, controlCl
     label,
     rows: label === "All" ? files : files.filter(file => file.result === label),
   }));
+
+  const empty = (
+            <div className="flex flex-col items-center gap-3 py-16 text-sm">
+              <p className="text-base/[22px] font-bold">No files match</p>
+              <p className="text-muted-foreground">Try a different search, or clear the filters.</p>
+              <Button variant="outline" className={`${controlClass} px-[18px] font-semibold`} onClick={clear}>
+                Clear filters
+              </Button>
+            </div>
+  );
+
+  if (current) {
+    const rows = groups.find(group => group.label === selected)!.rows;
+    return <div className="mt-5">{rows.length ? <NarrowFileList files={rows} current={current} /> : empty}</div>;
+  }
 
   return (
     <Tabs value={selected} onValueChange={onSelect} className="mt-6 min-w-0 gap-4">
@@ -36,13 +53,7 @@ export function FileTabs({ files, selected, onSelect, children, clear, controlCl
       {groups.map(({ label, rows }) => (
         <TabsContent key={label} value={label} className={`min-w-0 ${focus}`}>
           {rows.length ? <FileTable files={rows} /> : (
-            <div className="flex flex-col items-center gap-3 py-16 text-sm">
-              <p className="text-base/[22px] font-bold">No files match</p>
-              <p className="text-muted-foreground">Try a different search, or clear the filters.</p>
-              <Button variant="outline" className={`${controlClass} px-[18px] font-semibold`} onClick={clear}>
-                Clear filters
-              </Button>
-            </div>
+            empty
           )}
         </TabsContent>
       ))}

@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+
+
 import { useTable } from "@tanstack/react-table";
 import type { getFiles } from "@/lib/data";
 import { StatusBadge } from "./status-badge";
@@ -18,14 +21,16 @@ function received(file: FileRow) {
   return <>{!file.received && "Due "}{date.format(stamp)}<br />{time.format(stamp)}</>;
 }
 
+export const whatItIs = (f: FileRow) =>
+    f.duplicateOf ? `Duplicate of v${f.duplicateOf}` : !f.version ? "Expected"
+      : f.version === 1 ? "New, v1" : `Revision, v${f.version}`;
+
 const columns = [
   { id: "File", width: 18, content: (f: FileRow) => <>
-    {f.name}<div className={secondary}>{f.type}, {f.month.slice(0, 3)}</div>
+    <Link href={`/?file=${encodeURIComponent(f.name)}`} className="focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ring">{f.name}</Link><div className={secondary}>{f.type}, {f.month.slice(0, 3)}</div>
   </> },
   { id: "Received", width: 10, content: received },
-  { id: "What it is", width: 12, content: (f: FileRow) =>
-    f.duplicateOf ? `Duplicate of v${f.duplicateOf}` : !f.version ? "Expected"
-      : f.version === 1 ? "New, v1" : `Revision, v${f.version}` },
+  { id: "What it is", width: 12, content: whatItIs },
   { id: "Progress", width: 14, content: (f: FileRow) => <ProgressBars {...f} /> },
   { id: "Result", width: 14, content: (f: FileRow) => <>
     <StatusBadge result={f.result} />
@@ -53,7 +58,9 @@ export function FileTable({ files }: { files: Files }) {
         </TableHeader>
         <TableBody>
           {table.getRowModel().rows.map(row => (
-            <TableRow key={row.id} className="hover:bg-row-hover">
+            <TableRow key={row.id} className="cursor-pointer hover:bg-row-hover" onClick={event => {
+              if (!(event.target as Element).closest("a")) event.currentTarget.querySelector("a")?.click();
+            }}>
               {columns.map(({ id, content }) => {
                 const heading = id === "File";
                 const Cell = heading ? TableHead : TableCell;

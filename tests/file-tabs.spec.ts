@@ -58,6 +58,8 @@ test("arrows move focus and Enter or Space selects a result", async ({ page }) =
   await page.getByRole("link", { name: "Files", exact: true }).focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   await expectOutline(tabs.first());
   await page.keyboard.press("ArrowRight");
   await expectOutline(tabs.nth(1));

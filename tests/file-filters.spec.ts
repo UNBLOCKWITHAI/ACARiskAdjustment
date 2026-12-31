@@ -133,6 +133,8 @@ test("keyboard opens, selects and dismisses each filter", async ({ page }) => {
   const press = (key: string) => page.keyboard.press(key);
   await page.getByRole("link", { name: "Files", exact: true }).focus();
   await press("Tab");
+  await press("Tab");
+  await press("Tab");
   await outline(search(page));
   await press("Tab");
   for (const [i, name] of controls.entries()) {

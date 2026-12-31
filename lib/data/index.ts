@@ -35,3 +35,4 @@ export async function getCounts() {
 export async function getRequiredColumns(type: FileType) {
   return structuredClone(columns[type]);
 }
+export { readRecent, rememberFile } from "./recent";
