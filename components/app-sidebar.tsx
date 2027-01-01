@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getFile, readRecent, rememberFile } from "@/lib/data";
+import { UserMenu } from "./user-menu";
 import Image from "next/image";
 import Link from "next/link";
 import { Calendar, File, MessageSquare, PanelsTopLeft, SlidersHorizontal } from "lucide-react";
@@ -91,13 +92,7 @@ export function AppSidebar({ reviews, schedule }: { reviews: number; schedule: n
           })}
         </SidebarMenu>
       </nav>
-      <div className="mt-4 flex items-center gap-2.5 px-3">
-        <span className="grid size-[30px] place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">DL</span>
-        <div>
-          <p className="text-sm font-semibold">Dana Lee</p>
-          <p className="text-[13px]/[18px] text-muted-foreground">Operations</p>
-        </div>
-      </div>
+      <UserMenu />
     </Sidebar>
   );
 }

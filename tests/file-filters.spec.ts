@@ -135,6 +135,7 @@ test("keyboard opens, selects and dismisses each filter", async ({ page }) => {
   await press("Tab");
   await press("Tab");
   await press("Tab");
+  await press("Tab");
   await outline(search(page));
   await press("Tab");
   for (const [i, name] of controls.entries()) {

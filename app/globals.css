@@ -57,7 +57,8 @@
   body { @apply bg-background text-foreground; }
 }
 
-[data-slot="dialog-overlay"] {
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"] {
   @apply bg-foreground/40;
   backdrop-filter: none;
 }
