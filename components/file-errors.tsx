@@ -1,3 +1,4 @@
+import { FilePreview } from "./file-preview";
 import type { getFiles } from "@/lib/data";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
@@ -39,6 +40,7 @@ export function FileErrors({ file }: { file: FileRow }) {
           </TableBody>
         </Table>
       </div>
+      <FilePreview key={file.name} file={file} />
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { medicalRows, pharmacyRows } from "./rows";
 import { columns, demo } from "./fixtures";
 import type { Entry, FileType, Month } from "./types";
 
@@ -97,4 +98,18 @@ export function versions(files: ReturnType<typeof derive>, type: FileType, month
   const group = files.filter(f => f.type === type && f.month === month);
   return group.filter(f => f.version).sort((a, b) => b.version! - a.version!)
     .flatMap(f => [...group.filter(d => d.duplicateOf === f.version), f]);
+}
+
+export function previewRows(file: Entry) {
+  const errors = file.errors ?? [];
+  const unexpected = errors.find(e => e.message === "Not expected")?.column;
+  const names = columns[file.type].map(({ name }) =>
+    unexpected && errors.some(e => e.column === name && e.message === "Not found")
+      ? unexpected : name);
+  const errorColumns = names.filter(name => errors.some(e => e.column === name));
+  const dollars = names.map(name => errors.some(e =>
+    e.column === name && e.message.startsWith("Wrong type")));
+  const source = file.type === "Medical" ? medicalRows : pharmacyRows;
+  const rows = source.map(row => row.map((value, i) => dollars[i] ? "$" + value : value));
+  return { names, errorColumns, rows };
 }

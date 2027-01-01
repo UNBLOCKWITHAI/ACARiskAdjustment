@@ -54,3 +54,8 @@
   * { @apply border-border; }
   body { @apply bg-background text-foreground; }
 }
+
+[data-slot="dialog-overlay"] {
+  @apply bg-foreground/40;
+  backdrop-filter: none;
+}

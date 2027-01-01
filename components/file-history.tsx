@@ -58,7 +58,7 @@ export function FileHistory({ name, files, children }: {
     previous.current = file?.name;
     if (!file) return;
     function escape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) {
         restore.current = file?.name;
         router.push("/", { scroll: false });
       }
