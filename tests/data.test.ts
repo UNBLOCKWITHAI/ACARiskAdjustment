@@ -1,4 +1,4 @@
-import { medicalRows, pharmacyRows } from "../lib/data/rows";
+import { enrollmentRows, medicalRows, pharmacyRows } from "../lib/data/rows";
 import { expect, test, vi } from "vitest";
 import { previewRows, getCounts, getFile, getFiles, getNovemberSummary, getRequiredColumns, getVersions, versions } from "../lib/data";
 import { derive } from "../lib/data/derive";
@@ -149,6 +149,36 @@ test("preview rows for every failed file", async () => {
       expect(row).toHaveLength(names.length);
       expect(row).toEqual(source[i].map((value, j) =>
         name === "med_nov_fix.csv" && j >= 10 ? "$" + value : value));
+    });
+  }
+});
+
+test("all loaded previews match their schemas and contain 20 valid rows", async () => {
+  for (const [name, source] of [
+    ["rx_oct_v2.csv", pharmacyRows], ["rx_nov.csv", pharmacyRows],
+    ["med_oct.csv", medicalRows], ["enroll_oct.csv", enrollmentRows],
+  ] as const) {
+    const file = (await getFile(name))!;
+    const { names, rows, errorColumns } = previewRows(file);
+    const schema = await getRequiredColumns(file.type);
+    expect(names).toEqual(schema.map(column => column.name));
+    expect(errorColumns).toEqual([]);
+    expect(rows).toHaveLength(20);
+    rows.forEach((row, i) => {
+      expect(row).toHaveLength(names.length);
+      const expected = [...source[i]];
+      if (name === "med_oct.csv") {
+        expected[0] = "C2610" + expected[0].slice(5);
+        for (const j of [3, 4]) expected[j] = "2026-10-" + expected[j].slice(-2);
+      }
+      if (name === "rx_nov.csv") {
+        expected[0] = "R2611" + expected[0].slice(5);
+        expected[5] = "2026-11-" + (expected[5].endsWith("31") ? "30" : expected[5].slice(-2));
+      }
+      expect(row).toEqual(expected);
+      schema.forEach(({ rule }, j) => {
+        if (rule.startsWith("Date")) expect(new Date(row[j]).toISOString().slice(0, 10)).toBe(row[j]);
+      });
     });
   }
 });

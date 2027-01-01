@@ -18,7 +18,7 @@ export function FilePreview({ file }: { file: Entry }) {
         <div className="relative pr-11">
           <DialogTitle className="text-[22px]/[30px] font-bold">First 20 rows</DialogTitle>
           <DialogDescription className="mt-1 text-sm text-muted-foreground">
-            {file.name}. {errorColumns.length > 0 && "Columns with an error are red. "}Scroll sideways to see all {names.length}.
+            {file.name}. {errorColumns.length > 0 && "Columns with an error are red. "}{file.type === "Enrollment" ? "All 7 columns are shown." : `Scroll sideways to see all ${names.length}.`}
           </DialogDescription>
           <DialogClose aria-label="Close" render={<Button variant="ghost" size="icon"
             className={`absolute top-0 right-0 size-11 border-0 hover:bg-row-open ${focus}`} />}>
@@ -26,12 +26,12 @@ export function FilePreview({ file }: { file: Entry }) {
           </DialogClose>
         </div>
         <div tabIndex={0} role="region" aria-label="Preview rows"
-          className={`overflow-auto [&>div]:w-max [&>div]:pr-px [&>div]:pb-px rounded-[10px] border [&>div]:overflow-visible ${focus}`}>
-          <Table aria-label="First 20 rows" className="w-max font-mono text-[13px]/[21px] whitespace-nowrap">
-            <TableHeader className="sticky top-0 bg-background">
-              <TableRow className="hover:bg-transparent">
+          className={`overflow-auto [&>div]:min-w-full [&>div]:w-max [&>div]:pr-px [&>div]:pb-px rounded-[10px] border [&>div]:overflow-visible ${focus}`}>
+          <Table aria-label="First 20 rows" className="min-w-full w-max font-mono text-[13px]/[21px] whitespace-nowrap">
+            <TableHeader className="sticky top-0 bg-background [&_tr]:border-b-0">
+              <TableRow className="border-b-0 hover:bg-transparent">
                 {names.map(name => (
-                  <TableHead key={name} className={`h-auto px-3 py-2.5 ${errorColumns.includes(name)
+                  <TableHead key={name} className={`relative after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border h-auto px-3 py-2.5 ${errorColumns.includes(name)
                     ? "bg-failed font-semibold text-failed-foreground" : "text-muted-foreground"}`}>
                     {name}
                   </TableHead>
