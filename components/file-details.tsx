@@ -1,3 +1,4 @@
+import { FileResults } from "./file-results";
 import { FileVersions } from "./file-versions";
 import { FileErrors } from "./file-errors";
 import { X } from "lucide-react";
@@ -42,6 +43,7 @@ export function FileDetails({ files, file, close, closeRef }: {
         <ProgressTracker {...file} />
       </header>
       {file.result === "Failed" && <FileErrors file={file} />}
+      <FileResults files={files} file={file} />
       {file.received && <FileVersions files={files} file={file} />}
     </section>
   );

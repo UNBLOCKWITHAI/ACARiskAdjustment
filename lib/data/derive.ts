@@ -1,4 +1,4 @@
-import { medicalRows, pharmacyRows } from "./rows";
+import { enrollmentRows, medicalRows, pharmacyRows } from "./rows";
 import { columns, demo } from "./fixtures";
 import type { Entry, FileType, Month } from "./types";
 
@@ -100,6 +100,10 @@ export function versions(files: ReturnType<typeof derive>, type: FileType, month
     .flatMap(f => [...group.filter(d => d.duplicateOf === f.version), f]);
 }
 
+export function fileRequirements(type: FileType) {
+  return { columns: structuredClone(columns[type]), deadline: demo.deadline, daysLeft: days(demo.now, demo.deadline) };
+}
+
 export function previewRows(file: Entry) {
   const errors = file.errors ?? [];
   const unexpected = errors.find(e => e.message === "Not expected")?.column;
@@ -109,6 +113,17 @@ export function previewRows(file: Entry) {
   const errorColumns = names.filter(name => errors.some(e => e.column === name));
   const dollars = names.map(name => errors.some(e =>
     e.column === name && e.message.startsWith("Wrong type")));
+  if (file.records !== undefined) {
+    const source = file.type === "Enrollment" ? enrollmentRows : file.type === "Medical" ? medicalRows : pharmacyRows;
+    const rows = source.map(row => row.map(value => {
+      if (file.type === "Medical" && file.month === "October")
+        return value.replace(/^C2611/, "C2610").replace(/^2026-11/, "2026-10");
+      if (file.type === "Pharmacy" && file.month === "November")
+        return value.replace(/^R2610/, "R2611").replace(/^2026-10-31$/, "2026-11-30").replace(/^2026-10/, "2026-11");
+      return value;
+    }));
+    return { names, rows, errorColumns };
+  }
   const source = file.type === "Medical" ? medicalRows : pharmacyRows;
   const rows = source.map(row => row.map((value, i) => dollars[i] ? "$" + value : value));
   return { names, errorColumns, rows };

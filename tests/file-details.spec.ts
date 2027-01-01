@@ -437,10 +437,118 @@ test("preview keyboard scrolling", async ({ page }) => {
   await expect.poll(() => scrollBox(page).evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
 });
 
-test("preview absent for loaded duplicate and overdue", async ({ page }) => {
-  for (const name of ["rx_oct_v2.csv", "med_nov_fix2.csv", "enroll_nov"]) {
+test("preview absent for duplicate and overdue", async ({ page }) => {
+  for (const name of ["med_nov_fix2.csv", "enroll_nov"]) {
     await visit(page, name);
     await expect(panel(page).locator("h2")).toHaveText(name);
     await expect(preview(page)).toHaveCount(0);
+  }
+});
+
+test.describe("other results", () => {
+  for (const [name, count, records, start, column, date] of [
+    ["rx_oct_v2.csv", 11, "17,956", ["R2610024", "M00063317"], "fill_date", "2026-10-31"],
+    ["rx_nov.csv", 11, "18,204", ["R2611024", "M00063317"], "fill_date", "2026-11-30"],
+    ["med_oct.csv", 12, "42,611", ["C2610047", "M00080239"], "service_date", "2026-10-29"],
+    ["enroll_oct.csv", 7, "9,340", ["M00080239", "Ben", "Larch"], "birth_date", "1995-10-26"],
+  ] as const) {
+    test("loaded " + name, async ({ page }) => {
+      await visit(page, name);
+      await expect(panel(page).locator("h3")).toHaveText(["No errors", "Versions"]);
+      await expect(panel(page).getByText(`${count} of ${count} columns match`)).toBeVisible();
+      await expect(panel(page).getByText(records + " records loaded.")).toBeVisible();
+      await preview(page).click();
+      await expect(dialog(page)).toHaveAccessibleDescription(name + (count === 7
+        ? ". All 7 columns are shown." : `. Scroll sideways to see all ${count}.`));
+      const rows = dialog(page).locator("tbody tr");
+      await expect(rows).toHaveCount(20);
+      const headers = dialog(page).locator("th");
+      await expect(headers).toHaveCount(count);
+      await expect(rows.nth(1).locator(`td:nth-child(-n+${start.length})`)).toHaveText([...start]);
+      const index = (await headers.allTextContents()).indexOf(column);
+      expect(index).toBeGreaterThanOrEqual(0);
+      await expect(rows.nth(12).locator("td").nth(index)).toHaveText(date);
+      expect(await dialog(page).locator("th,td").evaluateAll(cells => cells.some(cell =>
+        getComputedStyle(cell).backgroundColor === "rgb(253, 232, 230)" ||
+        getComputedStyle(cell).color === "rgb(161, 26, 16)"))).toBe(false);
+      if (count === 7) expect(await scrollBox(page).evaluate(el =>
+        el.scrollWidth === el.clientWidth && el.querySelector("table")!.offsetWidth >= el.clientWidth - 1)).toBe(true);
+    });
+  }
+
+  test("duplicate comment and keyboard link", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 500 });
+    await visit(page, "med_nov_fix2.csv");
+    await expect(panel(page).locator("h3")).toHaveText(["Same as version 2", "Comments", "Versions"]);
+    await expect(panel(page).locator("section").first().locator("p")).toHaveText(
+      "Every row matches med_nov_fix.csv, received Dec 10. Nothing was checked or loaded.");
+    const comments = panel(page).getByRole("list", { name: "Comments" });
+    await expect(comments.locator("p")).toHaveText(["Sam Ortiz, Dec 11, 9:20 AM", "Ignore this one."]);
+    const link = panel(page).getByRole("link", { name: "med_nov_fix.csv" });
+    await link.hover();
+    await expect(link).toHaveCSS("color", "rgb(184, 74, 0)");
+    await close(page).focus();
+    await page.keyboard.press("Tab");
+    await outline(link);
+    await page.evaluate(() => scrollTo(0, 100));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await page.keyboard.press("Enter");
+    await expect(panel(page).locator("h2")).toHaveText("med_nov_fix.csv");
+    await expect(close(page)).toBeFocused();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  });
+
+  test("overdue enrollment requirements", async ({ page }) => {
+    await visit(page, "enroll_nov");
+    const details = panel(page);
+    await expect(details.locator("h3")).toHaveText(["Nothing received yet", "What an enrollment file needs"]);
+    await expect(details.locator("h3 + span")).toHaveText(["7 days late", "7 columns"]);
+    await expect(details.locator("section p")).toHaveText("The November submission deadline is Dec 18, 4 days away.");
+    await expect(details.getByRole("list", { name: "Columns needed" }).locator("li span")).toHaveText([
+      "member_id", "Text, 9 characters", "first_name", "Text", "last_name", "Text",
+      "birth_date", "Date, YYYY-MM-DD", "plan_id", "Text", "start_date", "Date, YYYY-MM-DD", "end_date", "Date, YYYY-MM-DD",
+    ]);
+    await expect(details.getByRole("list", { name: /Versions|Comments/ })).toHaveCount(0);
+    await expect(preview(page)).toHaveCount(0);
+  });
+
+  test("failed files retain only errors and versions", async ({ page }) => {
+    for (const name of ["med_nov.csv", "med_nov_fix.csv", "med_nov_v3.csv", "rx_oct.csv"]) {
+      await visit(page, name);
+      await expect(panel(page).locator("h3")).toHaveText([/^\d+ errors?$/, "Versions"]);
+    }
+  });
+
+  test("sticky preview divider", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await visit(page, "med_nov_fix.csv");
+    await preview(page).click();
+    const head = dialog(page).locator("th").first();
+    await expect(head).toBeInViewport();
+    for (const top of [0, 200]) {
+      await scrollBox(page).evaluate((el, y) => el.scrollTop = y, top);
+      await expect.poll(() => scrollBox(page).evaluate(el => el.scrollTop)).toBe(top);
+      await expect(head).toBeInViewport({ ratio: 1 });
+      expect(await head.evaluate(el => {
+        const line = getComputedStyle(el, "::after");
+        return [line.height, line.bottom, line.backgroundColor, getComputedStyle(el.parentElement!).borderBottomWidth];
+      })).toEqual(["1px", "0px", "rgb(230, 231, 234)", "0px"]);
+    }
+  });
+
+  for (const width of [1440, 1280]) {
+    test("panels fit at " + width, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      for (const name of ["enroll_nov", "med_nov_fix2.csv", "rx_oct_v2.csv", "rx_nov.csv", "med_oct.csv", "enroll_oct.csv"]) {
+        await visit(page, name);
+        expect(await panel(page).evaluate(el => [document.documentElement, el].every(
+          item => item.scrollWidth <= item.clientWidth))).toBe(true);
+        if (await preview(page).count()) {
+          await preview(page).click();
+          await expect(dialog(page)).toBeInViewport({ ratio: 1 });
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        }
+      }
+    });
   }
 });

@@ -35,4 +35,4 @@ export async function getRequiredColumns(type: FileType) {
 }
 export { readRecent, rememberFile } from "./recent";
 export { versions };
-export { previewRows } from "./derive";
+export { fileRequirements, previewRows } from "./derive";

@@ -49,7 +49,12 @@ export function FileHistory({ name, files, children }: {
     root?.setAttribute("data-ready", "true");
     if (file && file.name !== previous.current) {
       window.scrollTo(0, 0);
-      if (!previous.current) closeRef.current?.focus({ preventScroll: true });
+      const prior = files.find(item => item.name === previous.current);
+      const openedOriginal = prior?.duplicateOf && prior.type === file.type &&
+        prior.month === file.month && prior.duplicateOf === file.version;
+      if (!prior || (openedOriginal && document.activeElement === document.body)) {
+        closeRef.current?.focus({ preventScroll: true });
+      }
     } else if (!file && restore.current) {
       const target = root?.querySelector<HTMLAnchorElement>(`table a[href="/?file=${encodeURIComponent(restore.current)}"]`);
       (target ?? search.current)?.focus();
@@ -65,7 +70,7 @@ export function FileHistory({ name, files, children }: {
     }
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, [file, router]);
+  }, [file, files, router]);
 
   function clear() {
     setQuery("");
