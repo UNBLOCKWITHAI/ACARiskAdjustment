@@ -58,7 +58,7 @@ for (const [name, result, subtitle, words, colors] of [
     await expect(details.locator("header h2 + p")).toHaveText(subtitle);
     await expect(details.locator('header [data-slot="badge"]')).toHaveText(result);
     await expect(close(page)).not.toBeFocused();
-    await expect(details.getByRole("button")).toHaveCount(1);
+    await expect(details.locator("header").getByRole("button")).toHaveCount(1);
     await expect(narrow(page).locator('[aria-current="true"]')).toContainText(name);
     const steps = details.locator("header").getByRole("listitem");
     await expect(steps.locator(":scope > span:first-of-type")).toHaveText(["Received", "Identified", "File check", "Layout check", "Loaded"]);
@@ -322,6 +322,7 @@ test("versions keep keyboard focus after Enter", async ({ page }) => {
   await close(page).focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   const duplicate = versions(page).getByRole("link", { name: /Duplicate of version 2/ });
   await outline(duplicate);
   await page.keyboard.press("Enter");
@@ -341,4 +342,105 @@ test("versions open hidden files and support Back", async ({ page }) => {
   await page.goBack();
   await expect(panel(page).locator("h2")).toHaveText("med_nov_v3.csv");
   await expect(search(page)).toHaveValue("v3");
+});
+
+const preview = (page: Page) => page.getByRole("button", { name: "Preview first 20 rows" });
+const dialog = (page: Page) => page.getByRole("dialog", { name: "First 20 rows" });
+const scrollBox = (page: Page) => page.getByRole("region", { name: "Preview rows" });
+
+for (const [name, count, failed, amounts] of [
+  ["med_nov_v3.csv", 12, ["mbr_id"], ["125.00", "90.00"]],
+  ["med_nov_fix.csv", 12, ["mbr_id", "billed_amount", "paid_amount"], ["$125.00", "$90.00"]],
+  ["med_nov.csv", 12, ["mbr_id"], ["125.00", "90.00"]],
+  ["rx_oct.csv", 11, [], ["160.26", "128.21"]],
+] as const) {
+  test("preview for " + name, async ({ page }) => {
+    await visit(page, name);
+    await page.setViewportSize({ width: 1440, height: 1060 });
+    await preview(page).click();
+    await expect(dialog(page)).toHaveAccessibleDescription(
+      name + ". " + (failed.length ? "Columns with an error are red. " : "") + `Scroll sideways to see all ${count}.`);
+    const table = dialog(page).getByRole("table", { name: "First 20 rows" });
+    const rows = table.locator("tbody tr");
+    await expect(rows).toHaveCount(20);
+    await expect(rows.nth(1).locator("td:nth-last-child(-n+2)")).toHaveText([...amounts]);
+    const headers = table.locator("th");
+    await expect(headers).toHaveCount(count);
+    await expect(headers.nth(1)).toHaveText(count === 12 ? "mbr_id" : "member_id");
+    const highlighted = await table.locator("tr").evaluateAll(trs => {
+      const names = Array.from(trs[0].children, cell => cell.textContent);
+      return trs.map(tr => Array.from(tr.children).flatMap((cell, i) =>
+        getComputedStyle(cell).backgroundColor === "rgb(253, 232, 230)" ? [names[i]] : []));
+    });
+    expect(highlighted).toEqual(Array(21).fill(failed));
+  });
+}
+
+test("preview Enter and Escape restore focus", async ({ page }) => {
+  await visit(page, "med_nov_v3.csv");
+  await close(page).focus();
+  await page.keyboard.press("Tab");
+  await outline(preview(page));
+  await page.keyboard.press("Enter");
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  await expect(panel(page)).toBeVisible();
+  await expect(preview(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toBeHidden();
+});
+
+test("preview closes by button and outside click", async ({ page }) => {
+  await visit(page, "med_nov_v3.csv");
+  for (const outside of [false, true]) {
+    await preview(page).click();
+    await expect(dialog(page)).toBeVisible();
+    if (outside) await page.mouse.click(10, 10);
+    else await dialog(page).getByRole("button", { name: "Close" }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(preview(page)).toBeFocused();
+  }
+});
+
+test("preview resets on Back", async ({ page }) => {
+  await visit(page, "med_nov_v3.csv");
+  await narrow(page).getByRole("link", { name: /med_nov_fix\.csv/ }).click();
+  await expect(panel(page).locator("h2")).toHaveText("med_nov_fix.csv");
+  await preview(page).click();
+  await expect(dialog(page)).toBeVisible();
+  await page.goBack();
+  await expect(panel(page).locator("h2")).toHaveText("med_nov_v3.csv");
+  await expect(dialog(page)).toBeHidden();
+});
+
+test("preview fits and scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await visit(page, "med_nov_fix.csv");
+  await preview(page).click();
+  await expect(dialog(page)).toBeInViewport({ ratio: 1 });
+  await scrollBox(page).evaluate(el => el.scrollTo(el.scrollWidth, el.scrollHeight));
+  for (const item of [dialog(page).getByRole("heading"), dialog(page).getByRole("button"),
+    dialog(page).getByText("paid_amount", { exact: true }), dialog(page).locator("tbody tr:last-child td:last-child")]) {
+    await expect(item).toBeInViewport({ ratio: 1 });
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
+});
+
+test("preview keyboard scrolling", async ({ page }) => {
+  await visit(page, "med_nov_v3.csv");
+  await preview(page).press("Enter");
+  await expect(dialog(page).getByRole("button")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await outline(scrollBox(page));
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => scrollBox(page).evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+});
+
+test("preview absent for loaded duplicate and overdue", async ({ page }) => {
+  for (const name of ["rx_oct_v2.csv", "med_nov_fix2.csv", "enroll_nov"]) {
+    await visit(page, name);
+    await expect(panel(page).locator("h2")).toHaveText(name);
+    await expect(preview(page)).toHaveCount(0);
+  }
 });

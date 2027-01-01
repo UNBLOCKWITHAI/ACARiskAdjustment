@@ -1,5 +1,6 @@
+import { medicalRows, pharmacyRows } from "../lib/data/rows";
 import { expect, test, vi } from "vitest";
-import { getCounts, getFile, getFiles, getNovemberSummary, getRequiredColumns, getVersions, versions } from "../lib/data";
+import { previewRows, getCounts, getFile, getFiles, getNovemberSummary, getRequiredColumns, getVersions, versions } from "../lib/data";
 import { derive } from "../lib/data/derive";
 import type { Entry } from "../lib/data";
 
@@ -128,5 +129,26 @@ test("versions matches getVersions in file order for every type and month", asyn
     for (const month of ["October", "November"] as const) {
       expect(versions(files, type, month)).toEqual(await getVersions(type, month));
     }
+  }
+});
+
+test("preview rows for every failed file", async () => {
+  const medical = "claim_id mbr_id provider_npi service_date service_end_date place_of_service procedure_code diagnosis_code_1 diagnosis_code_2 claim_type billed_amount paid_amount".split(" ");
+  const pharmacy = "claim_id member_id pharmacy_npi prescriber_npi ndc fill_date refill_number days_supply quantity billed_amount paid_amount".split(" ");
+  for (const [name, names, errors, source] of [
+    ["med_nov_v3.csv", medical, ["mbr_id"], medicalRows],
+    ["med_nov_fix.csv", medical, ["mbr_id", "billed_amount", "paid_amount"], medicalRows],
+    ["med_nov.csv", medical, ["mbr_id"], medicalRows],
+    ["rx_oct.csv", pharmacy, [], pharmacyRows],
+  ] as const) {
+    const preview = previewRows((await getFile(name))!);
+    expect(preview.names).toEqual(names);
+    expect(preview.errorColumns).toEqual(errors);
+    expect(preview.rows).toHaveLength(20);
+    preview.rows.forEach((row, i) => {
+      expect(row).toHaveLength(names.length);
+      expect(row).toEqual(source[i].map((value, j) =>
+        name === "med_nov_fix.csv" && j >= 10 ? "$" + value : value));
+    });
   }
 });
