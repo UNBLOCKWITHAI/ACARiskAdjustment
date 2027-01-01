@@ -1,3 +1,4 @@
+import { FileVersions } from "./file-versions";
 import { FileErrors } from "./file-errors";
 import { X } from "lucide-react";
 import type { getFiles } from "@/lib/data";
@@ -18,7 +19,8 @@ function description(file: FileRow) {
     `Version ${file.version}, uploaded by ${file.uploader}`;
 }
 
-export function FileDetails({ file, close, closeRef }: {
+export function FileDetails({ files, file, close, closeRef }: {
+  files: FileRow[];
   file: FileRow;
   close: () => void;
   closeRef: React.Ref<HTMLButtonElement>;
@@ -40,6 +42,7 @@ export function FileDetails({ file, close, closeRef }: {
         <ProgressTracker {...file} />
       </header>
       {file.result === "Failed" && <FileErrors file={file} />}
+      {file.received && <FileVersions files={files} file={file} />}
     </section>
   );
 }

@@ -103,7 +103,7 @@ export function FileHistory({ name, files, children }: {
         </div>
       </FileTabs>
       </div>
-      {file && <FileDetails file={file} close={close} closeRef={closeRef} />}
+      {file && <FileDetails files={files} file={file} close={close} closeRef={closeRef} />}
     </div>
   );
 }

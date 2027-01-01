@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { getCounts, getFile, getFiles, getNovemberSummary, getRequiredColumns, getVersions } from "../lib/data";
+import { getCounts, getFile, getFiles, getNovemberSummary, getRequiredColumns, getVersions, versions } from "../lib/data";
 import { derive } from "../lib/data/derive";
 import type { Entry } from "../lib/data";
 
@@ -120,4 +120,13 @@ test("version 4 has only a service date format error", () => {
     received: "2026-12-14T16:10", uploader: "Dana Lee", failed: [4], errors: [{ column: "service_date", message }] }]);
   expect(file.columnChecks).toEqual([checked("claim_id"), checked("member_id"),
     checked("service_date", message), checked("paid_amount")]);
+});
+
+test("versions matches getVersions in file order for every type and month", async () => {
+  const files = await getFiles();
+  for (const type of ["Medical", "Pharmacy", "Enrollment"] as const) {
+    for (const month of ["October", "November"] as const) {
+      expect(versions(files, type, month)).toEqual(await getVersions(type, month));
+    }
+  }
 });
