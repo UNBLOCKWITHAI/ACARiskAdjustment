@@ -56,11 +56,11 @@ for (const [name, result, subtitle, words, colors] of [
     const details = panel(page);
     await expect(details.getByRole("heading", { level: 2 })).toHaveText(name);
     await expect(details.locator("header h2 + p")).toHaveText(subtitle);
-    await expect(details.locator('[data-slot="badge"]')).toHaveText(result);
+    await expect(details.locator('header [data-slot="badge"]')).toHaveText(result);
     await expect(close(page)).not.toBeFocused();
     await expect(details.getByRole("button")).toHaveCount(1);
     await expect(narrow(page).locator('[aria-current="true"]')).toContainText(name);
-    const steps = details.getByRole("listitem");
+    const steps = details.locator("header").getByRole("listitem");
     await expect(steps.locator(":scope > span:first-of-type")).toHaveText(["Received", "Identified", "File check", "Layout check", "Loaded"]);
     await expect(steps.locator(":scope > span:last-child")).toHaveText([...words]);
     for (const [i, color] of colors.entries()) {
@@ -210,7 +210,7 @@ for (const [name, title, matches, sentence, rows] of [
 ] as const) {
   test("column checks for " + name, async ({ page }) => {
     await visit(page, name);
-    const section = panel(page).locator("section");
+    const section = panel(page).locator("section").filter({ has: page.getByRole("table", { name: "Column checks" }) });
     await expect(section.getByRole("heading", { level: 3 })).toHaveText(title);
     await expect(section.locator("span")).toHaveText(matches + " columns match");
     await expect(section.locator("p")).toHaveText(sentence ? [sentence] : []);
@@ -237,7 +237,7 @@ test("only failed files show column checks", async ({ page }) => {
   for (const name of ["enroll_nov", "med_nov_fix2.csv", "rx_oct_v2.csv"]) {
     await visit(page, name);
     await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText(name);
-    await expect(panel(page).getByRole("heading", { level: 3 })).toHaveCount(0);
+    await expect(panel(page).getByRole("heading", { level: 3, name: /^\d+ errors?$/ })).toHaveCount(0);
     await expect(panel(page).getByRole("table")).toHaveCount(0);
   }
 });
@@ -254,3 +254,91 @@ for (const width of [1440, 1280]) {
     expect((await table.locator("tbody tr").last().boundingBox())!.height).toBeGreaterThan(50);
   });
 }
+
+const versions = (page: Page) => panel(page).getByRole("list", { name: "Versions" });
+const medVersions = [
+  ["med_nov_v3.csv", "Version 3", "Dec 14", "Failed", "Paid amounts fixed. ID column still wrong.", red],
+  ["med_nov_fix2.csv", "Duplicate of version 2", "Dec 11", "Not processed", "Sent by mistake.", stopped],
+  ["med_nov_fix.csv", "Version 2", "Dec 10", "Failed", "File complete. ID column wrong, and amounts have $ signs.", red],
+  ["med_nov.csv", "Version 1", "Dec 7", "Failed", "Cut off partway, and ID column wrong.", red],
+];
+const complete = "Complete, with no errors.";
+const october = [
+  ["rx_oct_v2.csv", "Version 2", "Nov 9", "Loaded", complete, green],
+  ["rx_oct.csv", "Version 1", "Nov 6", "Failed", "Cut off partway. Resolved by version 2.", red],
+];
+
+for (const [name, count, rows] of [
+  ["med_nov_v3.csv", "3 versions, 1 duplicate", medVersions],
+  ["med_nov_fix2.csv", "3 versions, 1 duplicate", medVersions],
+  ["rx_oct_v2.csv", "2 versions", october],
+  ["rx_oct.csv", "2 versions", october],
+  ["rx_nov.csv", "1 version", [["rx_nov.csv", "Version 1", "Dec 7", "Loaded", complete, green]]],
+  ["enroll_nov", "", []],
+] as const) {
+  test("versions for " + name, async ({ page }) => {
+    await visit(page, name);
+    const heading = panel(page).getByRole("heading", { level: 3, name: "Versions" });
+    await expect(heading).toHaveCount(count ? 1 : 0);
+    await expect(versions(page)).toHaveCount(count ? 1 : 0);
+    if (!count) return;
+    await expect(panel(page).getByText(count, { exact: true })).toBeVisible();
+    const items = versions(page).getByRole("listitem");
+    await expect(items).toHaveCount(rows.length);
+    await expect(versions(page).locator('[aria-current="true"]')).toHaveAttribute("href", "/?file=" + name);
+    for (const [i, [file, label, date, result, note, color]] of rows.entries()) {
+      const item = items.nth(i);
+      await expect(item.getByRole("link")).toHaveAttribute("href", "/?file=" + file);
+      await expect(item.locator("strong")).toHaveText(label);
+      await expect(item.locator("time")).toHaveText(date);
+      await expect(item.locator("[data-slot=badge]")).toHaveText(result);
+      await expect(item.locator("p")).toHaveText((file === name ? "This file. " : "") + note);
+      await expect(item.locator('[aria-hidden="true"]')).toHaveCSS("background-color", color);
+      await expect(item).toHaveCSS("margin-left", color === stopped ? "28px" : "0px");
+    }
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 700 });
+      expect(await versions(page).evaluate(list => [document.documentElement, list].every(
+        el => el.scrollWidth <= el.clientWidth))).toBe(true);
+    }
+  });
+}
+
+test("versions hover and second-line click scroll to top", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await visit(page, "med_nov_v3.csv");
+  const item = versions(page).getByRole("link").last();
+  await expect(item.locator("strong")).toHaveCSS("color", "rgb(16, 16, 16)");
+  await item.locator("p").hover();
+  await expect(item.locator("strong")).toHaveCSS("color", "rgb(184, 74, 0)");
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await item.locator("p").click();
+  await expect(panel(page).locator("h2")).toHaveText("med_nov.csv");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+});
+
+test("versions keep keyboard focus after Enter", async ({ page }) => {
+  await visit(page, "med_nov_v3.csv");
+  await close(page).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const duplicate = versions(page).getByRole("link", { name: /Duplicate of version 2/ });
+  await outline(duplicate);
+  await page.keyboard.press("Enter");
+  await expect(panel(page).locator("h2")).toHaveText("med_nov_fix2.csv");
+  await expect(duplicate).toBeFocused();
+  await expect(duplicate.locator("p")).toHaveText("This file. Sent by mistake.");
+});
+
+test("versions open hidden files and support Back", async ({ page }) => {
+  await visit(page);
+  await search(page).fill("v3");
+  await full(page).filter({ hasText: "med_nov_v3.csv" }).click();
+  await expect(narrow(page).getByRole("link")).toHaveCount(1);
+  await versions(page).getByText("Version 1", { exact: true }).click();
+  await expect(panel(page).locator("h2")).toHaveText("med_nov.csv");
+  await expect(narrow(page)).not.toContainText("med_nov.csv");
+  await page.goBack();
+  await expect(panel(page).locator("h2")).toHaveText("med_nov_v3.csv");
+  await expect(search(page)).toHaveValue("v3");
+});

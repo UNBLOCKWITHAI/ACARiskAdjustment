@@ -1,4 +1,4 @@
-import { derive, summary } from "./derive";
+import { derive, summary, versions } from "./derive";
 import { columns, entries } from "./fixtures";
 import type { FileType, Month } from "./types";
 export type * from "./types";
@@ -12,9 +12,7 @@ export async function getFile(name: string) {
 }
 
 export async function getVersions(type: FileType, month: Month) {
-  const group = (await getFiles()).filter(f => f.type === type && f.month === month);
-  return group.filter(f => f.version).sort((a, b) => b.version! - a.version!)
-    .flatMap(f => [...group.filter(d => d.duplicateOf === f.version), f]);
+  return versions(await getFiles(), type, month);
 }
 
 export async function getNovemberSummary() {
@@ -36,3 +34,4 @@ export async function getRequiredColumns(type: FileType) {
   return structuredClone(columns[type]);
 }
 export { readRecent, rememberFile } from "./recent";
+export { versions };

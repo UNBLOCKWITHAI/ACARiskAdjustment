@@ -1,5 +1,5 @@
 import { columns, demo } from "./fixtures";
-import type { Entry } from "./types";
+import type { Entry, FileType, Month } from "./types";
 
 // Treat demo wall times as UTC coordinates, independent of host time zone.
 function days(from: string, to: string) {
@@ -91,4 +91,10 @@ export function summary(files: ReturnType<typeof derive>) {
     };
   });
   return { ready, total: types.length, latest, boxes, deadline: demo.deadline, daysLeft: days(demo.now, demo.deadline) };
+}
+
+export function versions(files: ReturnType<typeof derive>, type: FileType, month: Month) {
+  const group = files.filter(f => f.type === type && f.month === month);
+  return group.filter(f => f.version).sort((a, b) => b.version! - a.version!)
+    .flatMap(f => [...group.filter(d => d.duplicateOf === f.version), f]);
 }
