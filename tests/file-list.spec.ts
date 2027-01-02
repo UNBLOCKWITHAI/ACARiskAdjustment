@@ -107,6 +107,7 @@ test("shows the keyboard outline on the first file and scrolls the table at 1280
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
   const first = page.getByRole("table").getByRole("link").first();
   await expect(first).toBeFocused();
   await expect(first).toHaveCSS("outline-style", "solid");
